@@ -1,0 +1,239 @@
+-- Learning Team 2 | DAP Major Capstone Project
+-- Project: Factors Influencing Used-Vehicle Selling Prices
+-- SQL script (SQLite) aligned with the team's Colab notebook.
+--
+-- Source tables are created in Colab from the cleaned DataFrame:
+--   vehicle_specs   : Vehicle_ID + specification/category fields
+--   vehicle_listing : Vehicle_ID + usage/history/price fields
+--
+-- Run the Colab cells that create and populate these tables first.
+-- The team-generated Vehicle_ID is a synthetic row-order key, not an
+-- original identifier supplied by the Kaggle dataset.
+--
+-- The existing notebook loads the tables using pandas DataFrame.to_sql().
+-- This script queries those tables; it does not recreate or reload them.
+
+-- ======================================================================
+-- Step 1 | Confirm that the SQLite database contains the project tables
+-- ======================================================================
+
+SELECT name
+FROM sqlite_master
+WHERE type = 'table'
+  AND name IN ('vehicle_specs', 'vehicle_listing');
+
+-- ======================================================================
+-- Step 2 | Check the number of records in each table
+-- ======================================================================
+
+SELECT 'vehicle_specs' AS table_name, COUNT(*) AS row_count
+FROM vehicle_specs
+UNION ALL
+SELECT 'vehicle_listing', COUNT(*)
+FROM vehicle_listing;
+
+-- ======================================================================
+-- Step 3 | SELECT - preview vehicle specification records
+-- ======================================================================
+
+SELECT
+    Vehicle_ID,
+    Make,
+    Model,
+    Year,
+    Fuel_Type,
+    Transmission
+FROM vehicle_specs
+LIMIT 10;
+
+-- ======================================================================
+-- Step 4 | SELECT - preview vehicle listing records
+-- ======================================================================
+
+SELECT
+    Vehicle_ID,
+    Mileage,
+    Owners,
+    Accident_History,
+    Service_History,
+    Selling_Price,
+    Vehicle_Age
+FROM vehicle_listing
+LIMIT 10;
+
+-- ======================================================================
+-- Step 5 | WHERE - filter higher-priced vehicle listings
+-- ======================================================================
+
+SELECT
+    s.Make,
+    s.Model,
+    s.Year,
+    l.Selling_Price
+FROM vehicle_specs AS s
+INNER JOIN vehicle_listing AS l
+    ON s.Vehicle_ID = l.Vehicle_ID
+WHERE l.Selling_Price > 15000
+ORDER BY l.Selling_Price DESC
+LIMIT 20;
+
+-- ======================================================================
+-- Step 6 | ORDER BY - list the highest-priced vehicles
+-- ======================================================================
+
+SELECT
+    s.Make,
+    s.Model,
+    s.Fuel_Type,
+    l.Vehicle_Age,
+    l.Mileage,
+    l.Selling_Price
+FROM vehicle_specs AS s
+INNER JOIN vehicle_listing AS l
+    ON s.Vehicle_ID = l.Vehicle_ID
+ORDER BY l.Selling_Price DESC
+LIMIT 10;
+
+-- ======================================================================
+-- Step 7 | Aggregate functions - overall selling-price summary
+-- ======================================================================
+
+SELECT
+    COUNT(*) AS total_listings,
+    ROUND(AVG(Selling_Price), 2) AS average_selling_price,
+    ROUND(MIN(Selling_Price), 2) AS minimum_selling_price,
+    ROUND(MAX(Selling_Price), 2) AS maximum_selling_price
+FROM vehicle_listing;
+
+-- ======================================================================
+-- Step 8 | GROUP BY - average selling price by fuel type
+-- This is the principal SQL category analysis used in the notebook.
+-- ======================================================================
+
+SELECT
+    s.Fuel_Type,
+    COUNT(*) AS Total_Vehicles,
+    ROUND(AVG(l.Selling_Price), 2) AS Average_Price
+FROM vehicle_specs AS s
+INNER JOIN vehicle_listing AS l
+    ON s.Vehicle_ID = l.Vehicle_ID
+GROUP BY s.Fuel_Type
+ORDER BY Average_Price DESC;
+
+-- ======================================================================
+-- Step 9 | GROUP BY - average selling price by transmission
+-- ======================================================================
+
+SELECT
+    s.Transmission,
+    COUNT(*) AS Total_Vehicles,
+    ROUND(AVG(l.Selling_Price), 2) AS Average_Price
+FROM vehicle_specs AS s
+INNER JOIN vehicle_listing AS l
+    ON s.Vehicle_ID = l.Vehicle_ID
+GROUP BY s.Transmission
+ORDER BY Average_Price DESC;
+
+-- ======================================================================
+-- Step 10 | GROUP BY - average selling price by vehicle age
+-- ======================================================================
+
+SELECT
+    l.Vehicle_Age,
+    COUNT(*) AS Total_Vehicles,
+    ROUND(AVG(l.Selling_Price), 2) AS Average_Price
+FROM vehicle_listing AS l
+GROUP BY l.Vehicle_Age
+ORDER BY l.Vehicle_Age;
+
+-- ======================================================================
+-- Step 11 | HAVING - fuel categories with at least 100 listings
+-- ======================================================================
+
+SELECT
+    s.Fuel_Type,
+    COUNT(*) AS Total_Vehicles,
+    ROUND(AVG(l.Selling_Price), 2) AS Average_Price
+FROM vehicle_specs AS s
+INNER JOIN vehicle_listing AS l
+    ON s.Vehicle_ID = l.Vehicle_ID
+GROUP BY s.Fuel_Type
+HAVING COUNT(*) >= 100
+ORDER BY Average_Price DESC;
+
+-- ======================================================================
+-- Step 12 | INNER JOIN - combine specification and listing information
+-- ======================================================================
+
+SELECT
+    s.Vehicle_ID,
+    s.Make,
+    s.Model,
+    s.Year,
+    s.Fuel_Type,
+    s.Transmission,
+    l.Mileage,
+    l.Owners,
+    l.Selling_Price
+FROM vehicle_specs AS s
+INNER JOIN vehicle_listing AS l
+    ON s.Vehicle_ID = l.Vehicle_ID
+LIMIT 10;
+
+-- ======================================================================
+-- Step 13 | JOIN verification - count the records returned by the JOIN
+-- ======================================================================
+
+SELECT COUNT(*) AS Total_Joined_Records
+FROM vehicle_specs AS s
+INNER JOIN vehicle_listing AS l
+    ON s.Vehicle_ID = l.Vehicle_ID;
+
+-- ======================================================================
+-- Step 14 | Check matching Vehicle_ID values between both tables
+-- ======================================================================
+
+SELECT COUNT(*) AS unmatched_specification_records
+FROM vehicle_specs AS s
+LEFT JOIN vehicle_listing AS l
+    ON s.Vehicle_ID = l.Vehicle_ID
+WHERE l.Vehicle_ID IS NULL;
+
+SELECT COUNT(*) AS unmatched_listing_records
+FROM vehicle_listing AS l
+LEFT JOIN vehicle_specs AS s
+    ON l.Vehicle_ID = s.Vehicle_ID
+WHERE s.Vehicle_ID IS NULL;
+
+-- ======================================================================
+-- Step 15 | SQL output for export to Python / CSV
+-- The notebook exports this same fuel-type summary as
+-- SQL_Fuel_Type_Analysis.csv using pandas.
+-- ======================================================================
+
+SELECT
+    s.Fuel_Type,
+    COUNT(*) AS Total_Vehicles,
+    ROUND(AVG(l.Selling_Price), 2) AS Average_Price
+FROM vehicle_specs AS s
+INNER JOIN vehicle_listing AS l
+    ON s.Vehicle_ID = l.Vehicle_ID
+GROUP BY s.Fuel_Type
+ORDER BY Average_Price DESC;
+
+-- ======================================================================
+-- Step 16 | End-of-analysis record-count check
+-- Expected from the executed notebook: 5,500 rows in each table
+-- and 5,500 rows in the INNER JOIN result.
+-- ======================================================================
+
+SELECT
+    (SELECT COUNT(*) FROM vehicle_specs) AS specification_rows,
+    (SELECT COUNT(*) FROM vehicle_listing) AS listing_rows,
+    (SELECT COUNT(*)
+       FROM vehicle_specs AS s
+       INNER JOIN vehicle_listing AS l
+         ON s.Vehicle_ID = l.Vehicle_ID) AS joined_rows;
+
+-- End of SQL script.
+
